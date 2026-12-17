@@ -258,7 +258,7 @@ textarea{min-height:80px}
     <div class="card">
       <h3>Sicurezza</h3>
       <label>PIN organizzatore (4 cifre)</label><input type="password" id="sPin" inputmode="numeric" maxlength="4">
-      <p class="note">Per tornare qui durante l'evento: tocca <b>5 volte rapidamente l'angolo in alto a sinistra</b> e inserisci il PIN.</p>
+      <p class="note">Per tornare qui durante l'evento: tocca <b>5 volte rapidamente l'angolo in alto a sinistra</b> (sul PC anche <b>Ctrl + Shift + A</b>) e inserisci il PIN.</p>
     </div>
     <button class="btn fill" id="saveSet" style="width:100%;margin-bottom:40px">Salva impostazioni</button>
   </div>
@@ -385,6 +385,7 @@ function goHome(){clearInterval(autoT);clearTimeout(autoT);applyWelcome();show('
 /* ---------- Hot corner + PIN ---------- */
 let taps=[];$('hotcorner').addEventListener('click',e=>{e.stopPropagation();const n=Date.now();taps=taps.filter(t=>n-t<2000);taps.push(n);
   if(taps.length>=5){taps=[];if(rec)return;openPin()}});
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&(e.key==='A'||e.key==='a')){e.preventDefault();if(!rec)openPin()}});
 let pinBuf='';
 function openPin(){pinBuf='';drawPin();show('pin')}
 function drawPin(){$('pinDots').textContent='●'.repeat(pinBuf.length)+'○'.repeat(4-pinBuf.length)}
@@ -394,6 +395,9 @@ $('keys').onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;
   drawPin();
   if(pinBuf.length===4){if(pinBuf===S.pin){openAdmin()}else{toast('PIN errato');pinBuf='';drawPin()}}};
 $('pinBack').onclick=goHome;
+document.addEventListener('keydown',e=>{if(!$('pin').classList.contains('on'))return;
+  const k=/^\d$/.test(e.key)?e.key:e.key==='Backspace'?'⌫':e.key==='Escape'?'esc':null;if(!k)return;
+  if(k==='esc'){goHome();return}const b=document.querySelector(`#keys [data-k="${k}"]`);if(b)b.click()});
 
 /* ---------- Admin ---------- */
 function openAdmin(){fillSettings();show('admin');renderGrid()}
