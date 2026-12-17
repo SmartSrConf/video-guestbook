@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Video Guestbook">
+<meta name="theme-color" content="#0d0d0f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<link rel="icon" type="image/png" href="favicon.png?v=1">
+<title>Video Guestbook</title>
+<style>
+:root{
+  --bg:#0d0d0f; --panel:#141416; --ink:#f4ead2; --muted:#b9ab88; --accent:#c9a45c; --accent2:#e8cf8f; --line:rgba(201,164,92,.55);
+  --rec:#e0393e;
+  --script:"Snell Roundhand","Great Vibes","Brush Script MT","Apple Chancery",cursive;
+  --serif:"Didot","Bodoni 72","Playfair Display",Georgia,serif;
+  --sans:"Avenir Next","Futura","Helvetica Neue",Arial,sans-serif;
+}
+body.theme-floreale{
+  --bg:#f3ece0; --panel:#fbf7ef; --ink:#2b2622; --muted:#7c7064; --accent:#b08a5a; --accent2:#8a6a43; --line:rgba(120,95,65,.45);
+}
+body.theme-bianco{
+  --bg:#ffffff; --panel:#f6f6f6; --ink:#1d1d1f; --muted:#6e6e73; --accent:#1d1d1f; --accent2:#444; --line:rgba(0,0,0,.25);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
+.screen.on{display:flex}
+button{font-family:var(--sans);cursor:pointer}
+.btn{border:1.5px solid var(--accent);background:transparent;color:var(--ink);padding:18px 34px;border-radius:999px;font-size:20px;letter-spacing:.14em;text-transform:uppercase}
+.btn.fill{background:var(--accent);color:var(--bg);font-weight:600}
+.btn.small{padding:10px 18px;font-size:14px;letter-spacing:.06em}
+.btn.danger{border-color:var(--rec);color:var(--rec)}
+.btn:active{transform:scale(.97)}
+
+/* ===== Welcome ===== */
+#welcome{cursor:pointer}
+.frame{position:relative;width:min(88vw,640px);height:min(78vh,900px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 30px}
+.deco{position:absolute;inset:0;pointer-events:none}
+.deco div{position:absolute;border:1.5px solid var(--line)}
+.deco .d1{inset:0}
+.deco .d2{inset:10px}
+.deco .d3{inset:22px;border-width:1px}
+.deco .dia{width:34px;height:34px;transform:rotate(45deg);left:calc(50% - 17px);background:var(--bg)}
+.deco .dia.t{top:-17px}.deco .dia.b{bottom:-17px}
+body.theme-floreale .deco .d1,body.theme-bianco .deco .d1{border-radius:320px 320px 18px 18px}
+body.theme-floreale .deco .d2,body.theme-bianco .deco .d2{border-radius:310px 310px 14px 14px}
+body.theme-floreale .deco .d3,body.theme-bianco .deco .d3{border-radius:298px 298px 10px 10px}
+body.theme-floreale .deco .dia,body.theme-bianco .deco .dia{display:none}
+#logo{max-width:150px;max-height:110px;margin-bottom:14px;display:none}
+.kicker{font-family:var(--serif);letter-spacing:.42em;font-size:clamp(26px,4.4vw,44px);margin-right:-.42em;color:var(--ink)}
+.script{font-family:var(--script);font-size:clamp(64px,11vw,118px);line-height:1;margin:6px 0 10px;color:var(--ink)}
+.evname{font-family:var(--serif);font-size:clamp(22px,3.4vw,34px);letter-spacing:.12em;text-transform:uppercase;color:var(--accent2);margin-top:8px}
+.evsub{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.steps{margin:34px 0 26px;font-size:clamp(15px,2vw,19px);letter-spacing:.12em;text-transform:uppercase;line-height:2;color:var(--ink)}
+.tap{font-size:18px;letter-spacing:.35em;color:var(--accent2);animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+#hotcorner{position:fixed;top:0;left:0;width:90px;height:90px;z-index:50}
+
+/* ===== Camera screens ===== */
+#cam{position:fixed;inset:0;display:none;background:#000}
+#cam.on{display:block}
+#live{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 24px max(36px,env(safe-area-inset-bottom));background:linear-gradient(to bottom,rgba(0,0,0,.45),transparent 25%,transparent 60%,rgba(0,0,0,.65));color:#fff}
+.topbar{position:absolute;top:max(22px,env(safe-area-inset-top));left:24px;right:24px;display:flex;justify-content:space-between;align-items:center;font-size:18px;letter-spacing:.1em}
+.recdot{display:none;align-items:center;gap:10px;background:rgba(0,0,0,.45);padding:8px 16px;border-radius:999px;font-variant-numeric:tabular-nums}
+.recdot i{width:14px;height:14px;border-radius:50%;background:var(--rec);animation:pulse 1s infinite}
+.hint{font-family:var(--serif);font-size:clamp(22px,3.4vw,32px);text-align:center;margin-bottom:22px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#nameIn{width:min(90vw,460px);font-size:20px;padding:14px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);color:#fff;margin-bottom:20px;text-align:center;-webkit-user-select:text;user-select:text}
+#nameIn::placeholder{color:rgba(255,255,255,.7)}
+.row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.recbtn{width:96px;height:96px;border-radius:50%;border:5px solid #fff;background:var(--rec);box-shadow:0 0 0 6px rgba(0,0,0,.25)}
+.stopbtn{display:none;align-items:center;gap:12px;background:#fff;color:#111;border:none;padding:18px 34px;border-radius:999px;font-size:20px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.stopbtn b{width:18px;height:18px;background:var(--rec);border-radius:4px}
+#count{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-family:var(--serif);font-size:220px;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.6)}
+#cancelBtn{background:rgba(0,0,0,.4);color:#fff;border:1px solid rgba(255,255,255,.5)}
+.bar{position:absolute;left:0;bottom:0;height:6px;background:var(--rec);width:0}
+
+/* ===== Review / thanks ===== */
+#review video{width:min(86vw,560px);max-height:58vh;border-radius:18px;background:#000;margin:18px 0 24px}
+#review h2,#thanks h2{font-family:var(--script);font-weight:normal;font-size:clamp(54px,8vw,84px);margin:0}
+#thanks p{font-size:18px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:center}
+
+/* ===== Admin ===== */
+#admin{justify-content:flex-start;overflow:auto;-webkit-overflow-scrolling:touch;align-items:stretch;padding-top:max(20px,env(safe-area-inset-top));background:var(--bg)}
+#admin, #admin *{-webkit-user-select:text;user-select:text}
+.adm-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.adm-head h1{font-family:var(--serif);font-weight:normal;font-size:30px;margin:0}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tabs button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px}
+.tabs button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.card h3{margin:0 0 12px;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+label{display:block;font-size:14px;color:var(--muted);margin:12px 0 6px}
+input[type=text],input[type=number],input[type=password],select,textarea{width:100%;font-size:17px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:var(--sans)}
+textarea{min-height:80px}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:16px;color:var(--ink)}
+.chk input{width:22px;height:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.vid{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.vid video{width:100%;aspect-ratio:3/4;object-fit:cover;background:#000;display:block}
+.vid .meta{padding:10px 12px;font-size:14px}
+.vid .meta b{display:block;font-size:16px;margin-bottom:2px}
+.vid .acts{display:flex;gap:6px;padding:0 10px 12px}
+.vid .acts button{flex:1;padding:9px 4px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px}
+.vid .acts button.del{color:var(--rec);border-color:rgba(224,57,62,.5)}
+.stat{font-size:14px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:50px 10px;font-size:17px}
+.note{font-size:13px;color:var(--muted);line-height:1.5;margin-top:8px}
+
+/* PIN */
+#pin .keys{display:grid;grid-template-columns:repeat(3,84px);gap:14px;margin-top:24px}
+#pin .keys button{height:84px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:30px}
+#pinDots{font-size:34px;letter-spacing:.4em;min-height:44px;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;padding:14px 22px;border-radius:12px;font-size:16px;z-index:99;display:none;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+
+<div id="hotcorner"></div>
+
+<!-- WELCOME -->
+<section id="welcome" class="screen on">
+  <div class="frame">
+    <div class="deco"><div class="d1"></div><div class="d2"></div><div class="d3"></div><div class="dia t"></div><div class="dia b"></div></div>
+    <img id="logo" alt="">
+    <div class="kicker" id="wKicker">VIDEO</div>
+    <div class="script" id="wScript">Guestbook</div>
+    <div class="evname" id="wEvent"></div>
+    <div class="evsub" id="wSub"></div>
+    <div class="steps" id="wSteps"></div>
+    <div class="tap" id="wTap">TOCCA PER INIZIARE</div>
+  </div>
+</section>
+
+<!-- CAMERA (prep + rec) -->
+<section id="cam">
+  <video id="live" playsinline muted autoplay></video>
+  <div class="overlay">
+    <div class="topbar">
+      <button class="btn small" id="cancelBtn">✕ Annulla</button>
+      <div class="recdot" id="recdot"><i></i><span id="timer">00:00</span></div>
+    </div>
+    <div class="hint" id="hint">Prendi la cornetta, mettiti in posa<br>e premi il tasto rosso</div>
+    <input id="nameIn" type="text" placeholder="Il tuo nome (facoltativo)" autocomplete="off" maxlength="40">
+    <div class="row">
+      <button class="recbtn" id="recBtn" aria-label="Registra"></button>
+      <button class="stopbtn" id="stopBtn"><b></b>Ho finito</button>
+    </div>
+    <div class="bar" id="bar"></div>
+  </div>
+  <div id="count"></div>
+</section>
+
+<!-- REVIEW -->
+<section id="review" class="screen">
+  <h2>Ecco il tuo messaggio</h2>
+  <video id="revVid" playsinline controls></video>
+  <div class="row">
+    <button class="btn" id="redoBtn">↺ Rifai</button>
+    <button class="btn fill" id="saveBtn">✓ Salva</button>
+  </div>
+  <p class="stat" id="revAuto" style="margin-top:16px"></p>
+</section>
+
+<!-- THANKS -->
+<section id="thanks" class="screen">
+  <h2 id="tTitle">Grazie!</h2>
+  <p id="tText">Il tuo messaggio è stato registrato</p>
+</section>
+
+<!-- PIN -->
+<section id="pin" class="screen">
+  <div class="evsub">Area organizzatore</div>
+  <div id="pinDots"></div>
+  <div class="keys" id="keys"></div>
+  <button class="btn small" style="margin-top:24px" id="pinBack">Torna all'evento</button>
+</section>
+
+<!-- ADMIN -->
+<section id="admin" class="screen">
+  <div class="adm-head">
+    <h1>Video Guestbook · Gestione</h1>
+    <button class="btn small fill" id="startEvent">▶ Avvia modalità evento</button>
+  </div>
+  <div class="tabs">
+    <button id="tabVideos" class="on">Video registrati</button>
+    <button id="tabSettings">Impostazioni evento</button>
+    <button id="tabService">Service</button>
+  </div>
+
+  <div id="paneService" style="display:none">
+    <div class="card">
+      <h3>Aggiornamenti da GitHub</h3>
+      <div class="stat">Versione installata: <b id="svVer">—</b></div>
+      <label>Password amministrazione (quella di config.php sul sito)</label>
+      <input type="password" id="svPw" autocomplete="current-password">
+      <div class="row" style="justify-content:flex-start;gap:8px;margin-top:14px">
+        <button class="btn small" id="svCheck">Controlla aggiornamenti</button>
+        <button class="btn small fill" id="svInstall" style="display:none">Installa</button>
+        <button class="btn small" id="svReload" style="display:none">↻ Aggiorna app</button>
+      </div>
+      <div id="svOut" class="note" style="font-size:15px"></div>
+      <p class="note">I video registrati restano sull'iPad: l'aggiornamento cambia solo l'app, non li cancella.</p>
+    </div>
+    <div class="card"><h3>Novità</h3><div id="svLog" class="note" style="font-size:15px"></div></div>
+  </div>
+
+  <div id="paneVideos">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div class="stat" id="vidStat"></div>
+        <div class="row" style="gap:8px">
+          <select id="filterEv" style="width:auto"></select>
+          <button class="btn small" id="shareAll">⇪ Esporta tutti</button>
+          <button class="btn small danger" id="delAll">Elimina tutti</button>
+        </div>
+      </div>
+      <p class="note">«Condividi» apre il menu di iPad: scegli <b>Salva video</b> (Foto), <b>Salva su File</b>, AirDrop o WhatsApp. Esporta i video a fine evento: restano solo su questo iPad finché non li salvi.</p>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div id="paneSettings" style="display:none">
+    <div class="card">
+      <h3>Evento</h3>
+      <label>Nome evento</label><input type="text" id="sEvent" placeholder="es. Matrimonio Giulia & Marco">
+      <label>Sottotitolo / data</label><input type="text" id="sSub" placeholder="es. Siracusa · 20 giugno 2027">
+      <label>Logo (facoltativo)</label>
+      <div class="row" style="justify-content:flex-start;gap:8px"><input type="file" id="sLogo" accept="image/*"><button class="btn small" id="sLogoDel">Rimuovi logo</button></div>
+      <label>Stile grafico</label>
+      <select id="sTheme">
+        <option value="gala">Gala – nero e oro (Art Déco)</option>
+        <option value="floreale">Floreale – avorio e bronzo</option>
+        <option value="bianco">Minimal – bianco</option>
+      </select>
+    </div>
+    <div class="card">
+      <h3>Testi</h3>
+      <label>Scritta grande (corsivo)</label><input type="text" id="sScript">
+      <label>Scritta sopra</label><input type="text" id="sKicker">
+      <label>Istruzioni (una per riga)</label><textarea id="sSteps"></textarea>
+      <label>Messaggio di ringraziamento</label><input type="text" id="sThanks">
+    </div>
+    <div class="card">
+      <h3>Registrazione</h3>
+      <label>Durata massima (secondi)</label><input type="number" id="sMax" min="10" max="600">
+      <label>Conto alla rovescia prima di registrare (secondi, 0 = nessuno)</label><input type="number" id="sCount" min="0" max="10">
+      <div class="chk"><input type="checkbox" id="sAskName"> Chiedi il nome all'invitato</div>
+      <div class="chk"><input type="checkbox" id="sReview"> Fai rivedere il video prima di salvarlo</div>
+      <label>Videocamera</label>
+      <select id="sCam"><option value="user">Frontale (consigliata)</option><option value="environment">Posteriore</option></select>
+    </div>
+    <div class="card">
+      <h3>Sicurezza</h3>
+      <label>PIN organizzatore (4 cifre)</label><input type="password" id="sPin" inputmode="numeric" maxlength="4">
+      <p class="note">Per tornare qui durante l'evento: tocca <b>5 volte rapidamente l'angolo in alto a sinistra</b> e inserisci il PIN.</p>
+    </div>
+    <button class="btn fill" id="saveSet" style="width:100%;margin-bottom:40px">Salva impostazioni</button>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const DEF={event:'',sub:'',theme:'gala',script:'Guestbook',kicker:'VIDEO',
+  steps:"1. Prendi la cornetta e premi registra\n2. Lascia il tuo messaggio\n3. Tocca «Ho finito» e riaggancia",
+  thanks:'Il tuo messaggio è stato registrato',max:90,count:3,askName:true,review:false,cam:'user',pin:'1234',logo:''};
+let S=Object.assign({},DEF,JSON.parse(localStorage.getItem('vgb_settings')||'{}'));
+const saveS=()=>localStorage.setItem('vgb_settings',JSON.stringify(S));
+
+/* ---------- IndexedDB ---------- */
+let dbp=new Promise((res,rej)=>{const r=indexedDB.open('vgb',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('videos',{keyPath:'id',autoIncrement:true});
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=async(mode,fn)=>{const db=await dbp;return new Promise((res,rej)=>{const t=db.transaction('videos',mode);const st=t.objectStore('videos');const out=fn(st);t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);t.onerror=()=>rej(t.error)})};
+const dbAdd=v=>tx('readwrite',s=>s.add(v));
+const dbAll=()=>tx('readonly',s=>s.getAll());
+const dbDel=id=>tx('readwrite',s=>s.delete(id));
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+
+/* ---------- UI helpers ---------- */
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$('cam').classList.remove('on');
+  if(id==='cam')$('cam').classList.add('on');else $(id).classList.add('on');}
+function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms)}
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+function applyWelcome(){
+  document.body.className='theme-'+S.theme;
+  $('wKicker').textContent=S.kicker;$('wScript').textContent=S.script;
+  $('wEvent').textContent=S.event;$('wSub').textContent=S.sub;
+  $('wSteps').innerHTML=S.steps.split('\n').filter(Boolean).map(esc).join('<br>');
+  $('tText').textContent=S.thanks;
+  const l=$('logo');if(S.logo){l.src=S.logo;l.style.display='block'}else l.style.display='none';
+  $('nameIn').style.display=S.askName?'block':'none';
+}
+
+/* ---------- Wake lock ---------- */
+let wl=null;async function keepAwake(){try{if('wakeLock'in navigator){wl=await navigator.wakeLock.request('screen')}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+
+/* ---------- Camera ---------- */
+let stream=null,camFacing=null;
+async function getStream(){
+  if(stream&&camFacing===S.cam&&stream.getTracks().every(t=>t.readyState==='live'))return stream;
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({
+    video:{facingMode:S.cam,width:{ideal:1080},height:{ideal:1440}},
+    audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  camFacing=S.cam;return stream;
+}
+function pickMime(){
+  const c=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+  for(const m of c){if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m}
+  return '';
+}
+
+/* ---------- Flow ---------- */
+let rec=null,chunks=[],tStart=0,tick=null,lastBlob=null,lastDur=0,cancelled=false,autoT=null;
+
+$('welcome').addEventListener('click',startPrep);
+async function startPrep(){
+  keepAwake();
+  try{const s=await getStream();$('live').srcObject=s;$('live').style.transform=S.cam==='user'?'scaleX(-1)':'none';}
+  catch(e){toast('Impossibile accedere a videocamera e microfono. Controlla i permessi in Impostazioni › Safari.',5000);return}
+  $('nameIn').value='';
+  $('hint').innerHTML='Prendi la cornetta, mettiti in posa<br>e premi il tasto rosso';
+  $('hint').style.display='block';$('recBtn').style.display='block';$('stopBtn').style.display='none';
+  $('recdot').style.display='none';$('bar').style.width='0';$('cancelBtn').style.display='inline-block';
+  show('cam');
+  clearTimeout(autoT);autoT=setTimeout(()=>{if(!rec)goHome()},60000);
+}
+$('cancelBtn').onclick=()=>{if(rec){cancelled=true;rec.stop()}else goHome()};
+$('recBtn').onclick=async()=>{
+  clearTimeout(autoT);
+  $('recBtn').style.display='none';$('nameIn').blur();$('hint').style.display='none';$('nameIn').style.display='none';
+  const c=$('count');
+  for(let i=+S.count;i>0;i--){c.textContent=i;c.style.display='flex';await new Promise(r=>setTimeout(r,1000))}
+  c.style.display='none';
+  startRec();
+};
+function startRec(){
+  chunks=[];cancelled=false;
+  const mime=pickMime();
+  try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:3500000}:undefined)}
+  catch(e){toast('Registrazione non supportata su questo dispositivo');goHome();return}
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=onStop;
+  rec.start(1000);tStart=Date.now();
+  $('recdot').style.display='flex';$('stopBtn').style.display='flex';
+  tick=setInterval(()=>{const s=(Date.now()-tStart)/1000;$('timer').textContent=fmt(s)+' / '+fmt(S.max);
+    $('bar').style.width=Math.min(100,s/S.max*100)+'%';if(s>=S.max)stopRec()},250);
+}
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop()}
+$('stopBtn').onclick=stopRec;
+function onStop(){
+  clearInterval(tick);lastDur=(Date.now()-tStart)/1000;
+  const type=(rec&&rec.mimeType)||'video/mp4';rec=null;
+  if(cancelled){goHome();return}
+  lastBlob=new Blob(chunks,{type:type.split(';')[0]});
+  if(S.review){
+    const v=$('revVid');v.src=URL.createObjectURL(lastBlob);show('review');v.play().catch(()=>{});
+    let left=30;$('revAuto').textContent='Salvataggio automatico tra '+left+' s';
+    clearInterval(autoT);autoT=setInterval(()=>{left--;$('revAuto').textContent='Salvataggio automatico tra '+left+' s';if(left<=0){clearInterval(autoT);saveLast()}},1000);
+  } else saveLast();
+}
+$('redoBtn').onclick=()=>{clearInterval(autoT);$('revVid').pause();lastBlob=null;startPrep()};
+$('saveBtn').onclick=()=>{clearInterval(autoT);saveLast()};
+async function saveLast(){
+  $('revVid').pause();
+  if(!lastBlob)return goHome();
+  try{await dbAdd({event:S.event||'Evento',name:$('nameIn').value.trim(),date:Date.now(),mime:lastBlob.type,blob:lastBlob,dur:lastDur})}
+  catch(e){toast('Errore nel salvataggio: memoria piena?',5000)}
+  lastBlob=null;show('thanks');setTimeout(goHome,4500);
+}
+function goHome(){clearInterval(autoT);clearTimeout(autoT);applyWelcome();show('welcome')}
+
+/* ---------- Hot corner + PIN ---------- */
+let taps=[];$('hotcorner').addEventListener('click',e=>{e.stopPropagation();const n=Date.now();taps=taps.filter(t=>n-t<2000);taps.push(n);
+  if(taps.length>=5){taps=[];if(rec)return;openPin()}});
+let pinBuf='';
+function openPin(){pinBuf='';drawPin();show('pin')}
+function drawPin(){$('pinDots').textContent='●'.repeat(pinBuf.length)+'○'.repeat(4-pinBuf.length)}
+$('keys').innerHTML=[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>`<button data-k="${k}">${k}</button>`).join('');
+$('keys').onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;
+  if(k==='⌫')pinBuf=pinBuf.slice(0,-1);else if(k!=='✓'&&pinBuf.length<4)pinBuf+=k;
+  drawPin();
+  if(pinBuf.length===4){if(pinBuf===S.pin){openAdmin()}else{toast('PIN errato');pinBuf='';drawPin()}}};
+$('pinBack').onclick=goHome;
+
+/* ---------- Admin ---------- */
+function openAdmin(){fillSettings();show('admin');renderGrid()}
+function tab(n){['Videos','Settings','Service'].forEach(k=>{$('tab'+k).classList.toggle('on',k===n);$('pane'+k).style.display=k===n?'':'none'})}
+$('tabVideos').onclick=()=>{tab('Videos');renderGrid()};
+$('tabSettings').onclick=()=>tab('Settings');
+$('tabService').onclick=()=>{tab('Service');svVersion()};
+
+/* ---------- Service: aggiornamenti da GitHub (aggiorna.php) ---------- */
+const svUrl='aggiorna.php?json=1&t=';
+async function svCall(az){const fd=new FormData();fd.append('az',az);fd.append('pw',$('svPw').value);
+  const r=await fetch(svUrl+Date.now(),{method:'POST',body:fd,cache:'no-store'});return r.json()}
+async function svVersion(){
+  try{const r=await fetch(svUrl+Date.now(),{cache:'no-store'});const j=await r.json();$('svVer').textContent=j.versione||'—';
+    $('svLog').innerHTML=(j.registro||[]).map(x=>`<b>${esc(x.versione)}</b> · ${esc(x.data)}<br>${(x.voci||[]).map(esc).join('<br>')}`).join('<br><br>')||'—'}
+  catch(e){$('svVer').textContent='— (aprire l\'app dal sito per usare il Service)'}}
+$('svCheck').onclick=async()=>{$('svOut').textContent='Controllo in corso…';$('svInstall').style.display='none';
+  try{const j=await svCall('controlla');if(!j.ok){$('svOut').textContent=j.error;return}
+    if(!j.diff.length){$('svOut').textContent='Nessun aggiornamento: l\'app è già all\'ultima versione.';return}
+    $('svOut').innerHTML='Da installare ('+j.diff.length+'): '+j.diff.map(d=>esc(d.file)+' <i>('+esc(d.stato)+')</i>').join(', ');
+    $('svInstall').style.display='inline-block'}
+  catch(e){$('svOut').textContent='Sito non raggiungibile: controlla la connessione.'}};
+$('svInstall').onclick=async()=>{$('svOut').textContent='Installazione in corso…';
+  try{const j=await svCall('aggiorna');if(!j.ok){$('svOut').textContent=j.error;return}
+    $('svInstall').style.display='none';$('svReload').style.display='inline-block';
+    $('svOut').innerHTML=(j.fatti.length?'Aggiornati '+j.fatti.length+' file. ':'Era già tutto aggiornato. ')+'Versione '+esc(j.versione)+'. Tocca «Aggiorna app».';svVersion()}
+  catch(e){$('svOut').textContent='Errore durante l\'installazione.'}};
+$('svReload').onclick=()=>{location.replace(location.pathname+'?v='+Date.now())};
+$('startEvent').onclick=()=>{
+  try{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
+  goHome();toast('Modalità evento attiva. Per uscire: 5 tocchi nell\'angolo in alto a sinistra.',4000)};
+
+function fillSettings(){
+  $('sEvent').value=S.event;$('sSub').value=S.sub;$('sTheme').value=S.theme;$('sScript').value=S.script;$('sKicker').value=S.kicker;
+  $('sSteps').value=S.steps;$('sThanks').value=S.thanks;$('sMax').value=S.max;$('sCount').value=S.count;
+  $('sAskName').checked=S.askName;$('sReview').checked=S.review;$('sCam').value=S.cam;$('sPin').value=S.pin;
+}
+$('sLogo').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{
+  const c=document.createElement('canvas');const r=Math.min(1,400/Math.max(img.width,img.height));c.width=img.width*r;c.height=img.height*r;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo=c.toDataURL('image/png');toast('Logo caricato: ricordati di salvare')};
+  img.src=URL.createObjectURL(f)};
+$('sLogoDel').onclick=()=>{S.logo='';$('sLogo').value='';toast('Logo rimosso: ricordati di salvare')};
+$('saveSet').onclick=()=>{
+  const pin=$('sPin').value.trim();if(!/^\d{4}$/.test(pin)){toast('Il PIN deve essere di 4 cifre');return}
+  Object.assign(S,{event:$('sEvent').value.trim(),sub:$('sSub').value.trim(),theme:$('sTheme').value,script:$('sScript').value.trim()||'Guestbook',
+    kicker:$('sKicker').value.trim(),steps:$('sSteps').value,thanks:$('sThanks').value.trim()||DEF.thanks,
+    max:Math.max(10,Math.min(600,+$('sMax').value||90)),count:Math.max(0,Math.min(10,+$('sCount').value||0)),
+    askName:$('sAskName').checked,review:$('sReview').checked,cam:$('sCam').value,pin});
+  saveS();applyWelcome();toast('Impostazioni salvate')};
+
+let all=[],urls=[];
+const fileName=v=>{const d=new Date(v.date);const p=n=>String(n).padStart(2,'0');
+  const base=(v.event+'_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+(v.name?'_'+v.name:''))
+    .replace(/[^\p{L}\p{N} _-]/gu,'').replace(/\s+/g,'_');
+  return base+(v.mime.includes('webm')?'.webm':'.mp4')};
+async function renderGrid(){
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+  all=(await dbAll()).sort((a,b)=>b.date-a.date);
+  const evs=[...new Set(all.map(v=>v.event))];const cur=$('filterEv').value;
+  $('filterEv').innerHTML='<option value="">Tutti gli eventi</option>'+evs.map(e=>`<option ${e===cur?'selected':''}>${esc(e)}</option>`).join('');
+  const list=all.filter(v=>!$('filterEv').value||v.event===$('filterEv').value);
+  const mb=list.reduce((a,v)=>a+v.blob.size,0)/1048576;
+  let est='';try{const q=await navigator.storage.estimate();est=' · spazio libero stimato '+((q.quota-q.usage)/1073741824).toFixed(1)+' GB'}catch(e){}
+  $('vidStat').textContent=list.length+' video · '+mb.toFixed(0)+' MB'+est;
+  if(!list.length){$('grid').innerHTML='<div class="empty">Nessun video registrato ancora.</div>';return}
+  $('grid').innerHTML=list.map(v=>{const u=URL.createObjectURL(v.blob);urls.push(u);const d=new Date(v.date);
+    return `<div class="vid"><video src="${u}#t=0.1" playsinline controls preload="metadata"></video>
+    <div class="meta"><b>${esc(v.name||'Senza nome')}</b>${d.toLocaleDateString('it-IT')} ${d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})} · ${fmt(v.dur||0)}<br><span class="stat">${esc(v.event)}</span></div>
+    <div class="acts"><button data-share="${v.id}">Condividi</button><button data-dl="${v.id}">Scarica</button><button class="del" data-del="${v.id}">Elimina</button></div></div>`}).join('');
+}
+$('filterEv').onchange=renderGrid;
+const toFile=v=>new File([v.blob],fileName(v),{type:v.mime});
+function download(v){const a=document.createElement('a');a.href=URL.createObjectURL(v.blob);a.download=fileName(v);document.body.appendChild(a);a.click();a.remove()}
+async function share(files){
+  if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return true}catch(e){if(e.name==='AbortError')return true}}
+  return false}
+$('grid').onclick=async e=>{const b=e.target;const id=+(b.dataset.share||b.dataset.dl||b.dataset.del);if(!id)return;
+  const v=all.find(x=>x.id===id);if(!v)return;
+  if(b.dataset.share){if(!await share([toFile(v)]))download(v)}
+  else if(b.dataset.dl)download(v);
+  else if(b.dataset.del&&confirm('Eliminare definitivamente questo video?')){await dbDel(id);renderGrid()}};
+$('shareAll').onclick=async()=>{const list=all.filter(v=>!$('filterEv').value||v.event===$('filterEv').value);if(!list.length)return;
+  const files=list.map(toFile);
+  if(await share(files))return;
+  toast('Condivisione multipla non disponibile: scarico i video uno alla volta');
+  for(const v of list){download(v);await new Promise(r=>setTimeout(r,900))}};
+$('delAll').onclick=async()=>{const list=all.filter(v=>!$('filterEv').value||v.event===$('filterEv').value);if(!list.length)return;
+  if(!confirm('Eliminare definitivamente '+list.length+' video? Prima esportali, l\'operazione non si può annullare.'))return;
+  for(const v of list)await dbDel(v.id);renderGrid()};
+
+/* ---------- Start ---------- */
+applyWelcome();
+if(!localStorage.getItem('vgb_settings')){openAdmin();$('tabSettings').click();toast('Benvenuto! Imposta il tuo evento. PIN iniziale: 1234',5000)}
+})();
+</script>
+</body>
+</html>
