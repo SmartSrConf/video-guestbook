@@ -527,8 +527,9 @@ $('saveSet').onclick=async()=>{
     max:Math.max(10,Math.min(600,+$('sMax').value||90)),count:Math.max(0,Math.min(10,+$('sCount').value||0)),
     askName:$('sAskName').checked,review:$('sReview').checked,cam:$('sCam').value};
   if(editId)Object.assign(EV.eventi.find(x=>x.id===editId),v);
-  else{const id=newId();EV.eventi.push(Object.assign({id},v));if(!S.id)LS.set('vgb_attivo',id)}
-  closeEdit();await commit();applyWelcome();toast('Evento salvato')};
+  else{const id=newId();EV.eventi.push(Object.assign({id},v));
+    if(!S.id||confirm('Evento salvato. Vuoi usare subito «'+name+'» al posto di «'+S.event+'»?'))LS.set('vgb_attivo',id)}
+  closeEdit();await commit();applyWelcome();toast('Evento salvato · in uso: '+S.event,3500)};
 
 /* ---------- Impostazioni generali ---------- */
 $('gSave').onclick=async()=>{

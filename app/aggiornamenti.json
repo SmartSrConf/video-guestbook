@@ -1,5 +1,12 @@
 [
  {
+  "versione": "v4",
+  "data": "2026-12-17",
+  "voci": [
+   "Quando crei un nuovo evento l'app chiede se usarlo subito al posto di quello in uso"
+  ]
+ },
+ {
   "versione": "v3",
   "data": "2026-12-17",
   "voci": [
