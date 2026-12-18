@@ -59,7 +59,8 @@ body.theme-floreale .deco .dia,body.theme-bianco .deco .dia{display:none}
 .steps{margin:34px 0 26px;font-size:clamp(15px,2vw,19px);letter-spacing:.12em;text-transform:uppercase;line-height:2;color:var(--ink)}
 .tap{font-size:18px;letter-spacing:.35em;color:var(--accent2);animation:pulse 2.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
-#hotcorner{position:fixed;top:0;left:0;width:90px;height:90px;z-index:50}
+#hotcorner{position:fixed;top:0;left:0;width:90px;height:90px;z-index:50;display:none}
+body.home #hotcorner{display:block}
 
 /* ===== Camera screens ===== */
 #cam{position:fixed;inset:0;display:none;background:#000}
@@ -74,10 +75,12 @@ body.theme-floreale .deco .dia,body.theme-bianco .deco .dia{display:none}
 #nameIn::placeholder{color:rgba(255,255,255,.7)}
 .row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
 .recbtn{width:96px;height:96px;border-radius:50%;border:5px solid #fff;background:var(--rec);box-shadow:0 0 0 6px rgba(0,0,0,.25)}
-.stopbtn{display:none;align-items:center;gap:12px;background:#fff;color:#111;border:none;padding:18px 34px;border-radius:999px;font-size:20px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.stopbtn{display:none;position:relative;z-index:5;min-height:64px;align-items:center;gap:12px;background:#fff;color:#111;border:none;padding:18px 34px;border-radius:999px;font-size:20px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
 .stopbtn b{width:18px;height:18px;background:var(--rec);border-radius:4px}
 #count{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-family:var(--serif);font-size:220px;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.6)}
-#cancelBtn{background:rgba(0,0,0,.4);color:#fff;border:1px solid rgba(255,255,255,.5)}
+#cancelBtn{background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.6);padding:14px 22px;font-size:16px;position:relative;z-index:5}
+.topbar{z-index:5}
+#count{pointer-events:none}
 .bar{position:absolute;left:0;bottom:0;height:6px;background:var(--rec);width:0}
 
 /* ===== Review / thanks ===== */
@@ -330,14 +333,14 @@ const dbDel=id=>tx('readwrite',s=>s.delete(id));
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 
 /* ---------- UI helpers ---------- */
-function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$('cam').classList.remove('on');
+function show(id){document.body.classList.toggle('home',id==='welcome'||id==='thanks');document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$('cam').classList.remove('on');
   if(id==='cam')$('cam').classList.add('on');else $(id).classList.add('on');}
 function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms)}
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
 
 function applyWelcome(){
-  document.body.className='theme-'+S.theme;
+  document.body.classList.remove('theme-gala','theme-floreale','theme-bianco');document.body.classList.add('theme-'+S.theme);
   $('wKicker').textContent=S.kicker;$('wScript').textContent=S.script;
   $('wEvent').textContent=S.event;$('wSub').textContent=S.sub;
   $('wSteps').innerHTML=S.steps.split('\n').filter(Boolean).map(esc).join('<br>');
@@ -381,33 +384,46 @@ async function startPrep(){
   show('cam');
   clearTimeout(autoT);autoT=setTimeout(()=>{if(!rec)goHome()},60000);
 }
-$('cancelBtn').onclick=()=>{if(rec){cancelled=true;rec.stop()}else goHome()};
+let session=0,stopping=false,stopGuard=null,finished=false;
+$('cancelBtn').onclick=()=>{
+  if(rec){cancelled=true;stopRec()}
+  else{session++;$('count').style.display='none';goHome()}};
 $('recBtn').onclick=async()=>{
-  clearTimeout(autoT);
+  if(rec)return;
+  clearTimeout(autoT);const my=++session;
   $('recBtn').style.display='none';$('nameIn').blur();$('hint').style.display='none';$('nameIn').style.display='none';
   const c=$('count');
-  for(let i=+S.count;i>0;i--){c.textContent=i;c.style.display='flex';await new Promise(r=>setTimeout(r,1000))}
+  for(let i=+S.count;i>0;i--){if(my!==session)return;c.textContent=i;c.style.display='flex';await new Promise(r=>setTimeout(r,1000))}
   c.style.display='none';
+  if(my!==session||!$('cam').classList.contains('on'))return;
   startRec();
 };
 function startRec(){
-  chunks=[];cancelled=false;
+  chunks=[];cancelled=false;stopping=false;finished=false;
+  if(!stream||!stream.getTracks().every(t=>t.readyState==='live')){toast('Videocamera non disponibile, riprova');goHome();return}
   const mime=pickMime();
   try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:3500000}:undefined)}
   catch(e){toast('Registrazione non supportata su questo dispositivo');goHome();return}
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  rec.onstop=onStop;
+  rec.onstop=onStop;rec.onerror=()=>onStop();
   rec.start(1000);tStart=Date.now();
-  $('recdot').style.display='flex';$('stopBtn').style.display='flex';
+  $('recdot').style.display='flex';$('stopBtn').style.display='flex';$('stopBtn').disabled=false;$('stopBtn').lastChild.textContent='Ho finito';
   tick=setInterval(()=>{const s=(Date.now()-tStart)/1000;$('timer').textContent=fmt(s)+' / '+fmt(S.max);
     $('bar').style.width=Math.min(100,s/S.max*100)+'%';if(s>=S.max)stopRec()},250);
 }
-function stopRec(){if(rec&&rec.state!=='inactive')rec.stop()}
+function stopRec(){
+  if(!rec||stopping)return;stopping=true;clearInterval(tick);
+  $('stopBtn').disabled=true;$('stopBtn').lastChild.textContent=cancelled?'Annullo…':'Salvataggio…';
+  try{if(rec.state!=='inactive'){rec.requestData&&rec.requestData();rec.stop()}else onStop()}catch(e){onStop()}
+  /* rete di sicurezza: se iPad non chiude la registrazione entro 2,5 s, la chiudo io */
+  clearTimeout(stopGuard);stopGuard=setTimeout(()=>{if(!finished)onStop()},2500);
+}
 $('stopBtn').onclick=stopRec;
 function onStop(){
+  if(finished)return;finished=true;clearTimeout(stopGuard);
   clearInterval(tick);lastDur=(Date.now()-tStart)/1000;
-  const type=(rec&&rec.mimeType)||'video/mp4';rec=null;
-  if(cancelled){goHome();return}
+  const type=(rec&&rec.mimeType)||'video/mp4';rec=null;stopping=false;
+  if(cancelled||!chunks.length){if(!cancelled)toast('Registrazione vuota, riprova');goHome();return}
   lastBlob=new Blob(chunks,{type:type.split(';')[0]});
   if(S.review){
     const v=$('revVid');v.src=URL.createObjectURL(lastBlob);show('review');v.play().catch(()=>{});
@@ -542,7 +558,9 @@ $('gSave').onclick=async()=>{
 $('startEvent').onclick=()=>{
   if(!S.id){toast('Scegli prima un evento con «Usa questo»');tab('Events');return}
   try{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
-  goHome();toast('Evento «'+S.event+'» avviato. Per uscire: 5 tocchi nell\'angolo in alto a sinistra.',4000)};
+  getStream().then(()=>toast('Evento «'+S.event+'» avviato. Videocamera pronta.',3500))
+    .catch(()=>toast('Consenti videocamera e microfono, poi riprova «Avvia evento».',5000));
+  goHome()};
 
 /* ---------- Service: aggiornamenti da GitHub (aggiorna.php) ---------- */
 const svUrl='aggiorna.php?json=1&t=';

@@ -1,5 +1,15 @@
 [
  {
+  "versione": "v5",
+  "data": "2026-12-18",
+  "voci": [
+   "Corretto: il tasto «Annulla» a volte non rispondeva (era coperto dall'angolo dei 5 tocchi)",
+   "Corretto: annullando durante il conto alla rovescia la registrazione partiva lo stesso",
+   "«Ho finito» chiude sempre la registrazione, anche se iPad tarda",
+   "Il permesso di videocamera e microfono viene chiesto quando premi «Avvia evento», non all'invitato"
+  ]
+ },
+ {
   "versione": "v4",
   "data": "2026-12-17",
   "voci": [
