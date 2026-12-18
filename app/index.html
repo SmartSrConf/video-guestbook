@@ -293,6 +293,7 @@ textarea{min-height:80px}
       <div id="svOut" class="note" style="font-size:15px"></div>
       <p class="note">I video registrati e gli eventi non vengono toccati dagli aggiornamenti.</p>
     </div>
+    <div class="card"><h3>Diagnostica fotocamera</h3><div id="camLogBox" class="note" style="font-size:14px"></div></div>
     <div class="card"><h3>Novità</h3><div id="svLog" class="note" style="font-size:15px"></div></div>
   </div>
 </section>
@@ -354,15 +355,30 @@ let wl=null;async function keepAwake(){try{if('wakeLock'in navigator){wl=await n
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
 
 /* ---------- Camera ---------- */
-let stream=null,camFacing=null;
+let stream=null,camFacing=null,gettingStream=null;
+/* un video "custode" sempre acceso tiene viva la fotocamera tra un invitato e l'altro,
+   così iPad non chiede di nuovo il permesso */
+const keeper=document.createElement('video');keeper.muted=true;keeper.playsInline=true;keeper.setAttribute('playsinline','');
+keeper.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
+document.body.appendChild(keeper);
+const camLog=m=>{const l=LS.get('vgb_camlog',[]);l.unshift(new Date().toLocaleString('it-IT')+' · '+m);LS.set('vgb_camlog',l.slice(0,15))};
+function streamOk(){return stream&&camFacing===S.cam&&stream.getVideoTracks().some(t=>t.readyState==='live')}
 async function getStream(){
-  if(stream&&camFacing===S.cam&&stream.getTracks().every(t=>t.readyState==='live'))return stream;
-  if(stream)stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({
-    video:{facingMode:S.cam,width:{ideal:1080},height:{ideal:1440}},
-    audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-  camFacing=S.cam;return stream;
+  if(streamOk())return stream;
+  if(gettingStream)return gettingStream;
+  camLog(stream?'fotocamera richiesta di nuovo (la precedente si era chiusa)':'fotocamera richiesta');
+  gettingStream=(async()=>{
+    if(stream&&camFacing!==S.cam)stream.getTracks().forEach(t=>t.stop());
+    const st=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:S.cam,width:{ideal:1080},height:{ideal:1440}},
+      audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    stream=st;camFacing=S.cam;
+    st.getTracks().forEach(t=>t.addEventListener('ended',()=>camLog('iPad ha chiuso '+(t.kind==='video'?'la fotocamera':'il microfono'))));
+    keeper.srcObject=st;keeper.play().catch(()=>{});
+    return st})();
+  try{return await gettingStream}finally{gettingStream=null}
 }
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream)keeper.play().catch(()=>{})});
 function pickMime(){
   const c=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
   for(const m of c){if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m}
@@ -568,6 +584,7 @@ async function svCall(az){const fd=new FormData();fd.append('az',az);fd.append('
   const r=await fetch(svUrl+Date.now(),{method:'POST',body:fd,cache:'no-store'});const j=await r.json();
   if(j.ok&&$('svPw').value)localStorage.setItem('vgb_srvpw',$('svPw').value);return j}
 async function svVersion(){
+  $('camLogBox').innerHTML=LS.get('vgb_camlog',[]).map(esc).join('<br>')||'—';
   if(!$('svPw').value)$('svPw').value=srvPw();
   try{const r=await fetch(svUrl+Date.now(),{cache:'no-store'});const j=await r.json();$('svVer').textContent=j.versione||'—';
     $('svLog').innerHTML=(j.registro||[]).map(x=>`<b>${esc(x.versione)}</b> · ${esc(x.data)}<br>${(x.voci||[]).map(esc).join('<br>')}`).join('<br><br>')||'—'}
